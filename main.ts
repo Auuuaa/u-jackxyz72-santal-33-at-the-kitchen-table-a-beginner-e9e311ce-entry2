@@ -1,62 +1,61 @@
-// Santal 33 at the Kitchen Table: a beginner perfume recipe.
-// Deterministic, dependency-free: writes one short text to entry.txt.
+// A kitchen-table sandalwood perfume for first-time blenders.
+// Emits one short recipe card; no dependencies, no network.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Grams for a 100 g batch. The alcohol is the carrier; everything else
-// is the fragrance concentrate (17.6 g, roughly eau de parfum strength).
-const ingredients: Array<[string, number]> = [
-  ["perfumer's alcohol", 82.4],
-  ["Javanol or sandalwood oil (sandalwood)", 4.5],
-  ["cedarwood oil (cedar)", 2.8],
-  ["Ambroxan (ambrox)", 2.5],
-  ["orris butter 10% dilution (iris)", 2.0],
-  ["beta-ionone (violet)", 1.8],
-  ["Iso E Super", 1.2],
-  ["leather accord, Suederal type", 1.2],
-  ["cypriol oil (papyrus)", 1.0],
-  ["cardamom oil", 0.6],
-];
+type Part = { note: string; material: string; grams: number };
 
-const total = ingredients.reduce((sum, [, grams]) => sum + grams, 0);
-if (Math.abs(total - 100) > 1e-9) {
-  throw new Error(`ingredients sum to ${total} g, not 100 g`);
+// Concentrate first (18.0 g), carrier last. The balance leans creamy
+// sandalwood and powdery iris over dry cedar, with cardamom up top
+// and a leathery papyrus-amber base underneath.
+const concentrate: Part[] = [
+  { note: "sandalwood", material: "Javanol sandalwood", grams: 4.2 },
+  { note: "cedar", material: "Atlas cedarwood", grams: 3.0 },
+  { note: "ambrox", material: "Ambroxan", grams: 2.4 },
+  { note: "iris", material: "orris butter 10% (iris)", grams: 2.2 },
+  { note: "violet", material: "beta-ionone (violet)", grams: 1.6 },
+  { note: "sheer wood", material: "Iso E Super", grams: 1.4 },
+  { note: "leather", material: "leather accord", grams: 1.3 },
+  { note: "papyrus", material: "cypriol (papyrus)", grams: 1.1 },
+  { note: "cardamom", material: "cardamom", grams: 0.8 },
+];
+const carrierGrams = 82.0; // perfumer's alcohol
+
+const concentrateTotal = concentrate.reduce((s, p) => s + p.grams, 0);
+const batchTotal = concentrateTotal + carrierGrams;
+if (Math.abs(batchTotal - 100) > 1e-9) {
+  throw new Error(`batch adds to ${batchTotal} g, expected 100.0 g`);
 }
 
-const weighed = ingredients
-  .map(([name, grams]) => `${name} ${grams.toFixed(1)}g`)
-  .join("; ");
+const shoppingList = concentrate
+  .map((p) => `${p.material} ${p.grams.toFixed(1)}g`)
+  .join(", ");
 
-const text = [
-  "Santal 33-inspired kitchen-table perfume (100g, ~18% EDP).",
-  `Weigh (0.01g scale): ${weighed}. Total 100.0g.`,
-  "1) In a clean glass bottle, stir Ambroxan and Javanol into half the alcohol; stand in warm water (no flame) and swirl until clear.",
-  "2) Add the rest, then remaining alcohol. Cap, shake 1 minute.",
-  "3) Label/date it. Macerate 3-4 weeks dark and cool, shaking daily in week 1. Rest 48 hours; if harsh, cure 1 more week, then decant to a spray bottle.",
-  "Safety: alcohol is flammable - no flame/heat, ventilate. Stay below each supplier's IFRA skin limit. Patch-test first: one spray inside the elbow, wait 24 hours, stop if red/itchy. Avoid eyes/broken skin; not for children.",
+const card = [
+  "Kitchen Santal — beginner sandalwood perfume (100.0g, ~18% oils)",
+  `Weigh (0.01g scale): perfumer's alcohol ${carrierGrams.toFixed(1)}g; ${shoppingList}.`,
+  "1) In a glass beaker, cover the Ambroxan and thick oils with a splash of alcohol; stand in lukewarm water (never a flame) and swirl until clear.",
+  "2) Stir in the remaining oils, then the rest of the alcohol. Funnel into an amber spray bottle, cap, label with the date.",
+  "3) Cure 3-4 weeks dark and cool, shaking gently every few days; blotter-test weekly. Cloudy? Chill overnight, filter through coffee paper.",
+  "Safety: patch-test one spray inside the elbow, wait a day, stop if itchy/red. Ethanol is flammable — keep from heat, eyes, children. Stay under each supplier's IFRA leave-on limit; lowest wins. Homage to familiar notes, not the original.",
 ].join("\n");
 
-if (text.length < 1 || text.length > 1000) {
-  throw new Error(`recipe is ${text.length} characters, gate is 1-1000`);
+if (card.trim().length === 0 || card.length > 1000) {
+  throw new Error(`recipe card is ${card.length} characters; limit is 1000`);
 }
 
-function outputDir(): string {
-  const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
-  if (fromEnv) return fromEnv;
-  return join(dirname(fileURLToPath(import.meta.url)), "output");
-}
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const targetDir = process.env.MAKEFUN_OUTPUT_DIR || join(scriptDir, "output");
 
-const dir = outputDir();
 try {
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "entry.txt"), text, "utf8");
+  mkdirSync(targetDir, { recursive: true });
+  writeFileSync(join(targetDir, "entry.txt"), card, "utf8");
 } catch {
-  const fallback = join(dirname(fileURLToPath(import.meta.url)), "output");
-  mkdirSync(fallback, { recursive: true });
-  writeFileSync(join(fallback, "entry.txt"), text, "utf8");
+  const fallbackDir = join(scriptDir, "output");
+  mkdirSync(fallbackDir, { recursive: true });
+  writeFileSync(join(fallbackDir, "entry.txt"), card, "utf8");
 }
 
-console.log(`entry.txt: ${text.length} characters, ${total.toFixed(1)}g total`);
-console.log(text);
+console.log(`wrote entry.txt (${card.length} chars, ${batchTotal.toFixed(1)}g batch)`);
